@@ -72,6 +72,21 @@
         font-size: 0.98rem;
         text-decoration: none;
       }
+      a.alt-link {
+        display: inline-block;
+        margin-top: 14px;
+        color: var(--forest);
+        font-size: 0.88rem;
+        font-weight: 600;
+        text-decoration: underline;
+      }
+      .hint {
+        margin-top: 14px;
+        margin-bottom: 0;
+        font-size: 0.8rem;
+        color: var(--muted);
+        word-break: break-all;
+      }
       .error {
         color: var(--red);
       }
@@ -84,8 +99,10 @@
     <main class="card">
       <div class="icon" aria-hidden="true">あ</div>
       <h1 id="title">Returning to Nihongo Quest…</h1>
-      <p id="message">Sign-in succeeded. Tap the button below if the app does not open automatically.</p>
+      <p id="message">Sign-in succeeded. Tap the button below to return to the app.</p>
       <a id="return-btn" class="btn hidden" href="#">Open Nihongo Quest</a>
+      <a id="alt-btn" class="alt-link hidden" href="#">Try direct app link</a>
+      <p id="hint" class="hint hidden"></p>
     </main>
 
     <script>
@@ -93,6 +110,8 @@
         var titleEl = document.getElementById("title");
         var messageEl = document.getElementById("message");
         var btnEl = document.getElementById("return-btn");
+        var altEl = document.getElementById("alt-btn");
+        var hintEl = document.getElementById("hint");
 
         function showError(text) {
           titleEl.textContent = "Sign-in could not finish";
@@ -108,6 +127,19 @@
             return false;
           }
           return /^(exp|exps|nihongoquest):\/\//i.test(value);
+        }
+
+        function buildAndroidIntentUrl(rawUrl) {
+          var match = rawUrl.match(/^(exp|exps|nihongoquest):\/\/(.*)$/i);
+          if (!match) {
+            return rawUrl;
+          }
+          var scheme = match[1].toLowerCase();
+          var rest = match[2];
+          if (scheme === "exp" || scheme === "exps") {
+            return "intent://" + rest + "#Intent;scheme=" + scheme + ";package=host.exp.exponent;end";
+          }
+          return "intent://" + rest + "#Intent;scheme=" + scheme + ";end";
         }
 
         var hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
@@ -147,15 +179,27 @@
 
         var separator = returnUrl.indexOf("?") === -1 ? "?" : "&";
         var targetUrl = returnUrl + separator + outParams.toString();
+        var isAndroid = /Android/i.test(navigator.userAgent || "");
+        var primaryUrl = isAndroid ? buildAndroidIntentUrl(targetUrl) : targetUrl;
 
-        btnEl.href = targetUrl;
+        btnEl.href = primaryUrl;
         btnEl.classList.remove("hidden");
 
-        try {
-          window.location.replace(targetUrl);
-        } catch (err) {
-          // User can tap the fallback button above.
+        if (isAndroid) {
+          altEl.href = targetUrl;
+          altEl.classList.remove("hidden");
         }
+
+        hintEl.textContent = "Redirect target: " + returnUrl;
+        hintEl.classList.remove("hidden");
+
+        window.setTimeout(function () {
+          try {
+            window.location.href = primaryUrl;
+          } catch (err) {
+            // User can tap the button above.
+          }
+        }, 150);
       })();
     </script>
   </body>
