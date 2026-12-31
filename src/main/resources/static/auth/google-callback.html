@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Returning to Nihongo Quest…</title>
+    <style>
+      :root {
+        --bg: #faf9f4;
+        --card: #ffffff;
+        --ink: #252b28;
+        --muted: #5e6662;
+        --forest: #245c46;
+        --red: #e85b50;
+        --border: #e5e8e2;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      .card {
+        width: 100%;
+        max-width: 420px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 32px 24px;
+        text-align: center;
+        box-shadow: 0 8px 24px rgba(36, 92, 70, 0.08);
+      }
+      .icon {
+        width: 52px;
+        height: 52px;
+        margin: 0 auto 14px;
+        border-radius: 16px;
+        background: var(--forest);
+        color: #fff;
+        font-size: 1.5rem;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.35rem;
+      }
+      p {
+        margin: 0 0 22px;
+        color: var(--muted);
+        font-size: 0.96rem;
+        line-height: 1.5;
+      }
+      a.btn {
+        display: inline-block;
+        width: 100%;
+        padding: 13px 18px;
+        border-radius: 14px;
+        background: var(--forest);
+        color: #fff;
+        font-weight: 700;
+        font-size: 0.98rem;
+        text-decoration: none;
+      }
+      .error {
+        color: var(--red);
+      }
+      .hidden {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="icon" aria-hidden="true">あ</div>
+      <h1 id="title">Returning to Nihongo Quest…</h1>
+      <p id="message">Sign-in succeeded. Tap the button below if the app does not open automatically.</p>
+      <a id="return-btn" class="btn hidden" href="#">Open Nihongo Quest</a>
+    </main>
+
+    <script>
+      (function () {
+        var titleEl = document.getElementById("title");
+        var messageEl = document.getElementById("message");
+        var btnEl = document.getElementById("return-btn");
+
+        function showError(text) {
+          titleEl.textContent = "Sign-in could not finish";
+          titleEl.className = "error";
+          messageEl.textContent = text;
+        }
+
+        function isAllowedReturnUrl(value) {
+          if (typeof value !== "string" || value.length === 0 || value.length > 512) {
+            return false;
+          }
+          if (/[\s<>"']/.test(value)) {
+            return false;
+          }
+          return /^(exp|exps|nihongoquest):\/\//i.test(value);
+        }
+
+        var hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+        var queryParams = new URLSearchParams(window.location.search.replace(/^\?/, ""));
+
+        var idToken = hashParams.get("id_token") || queryParams.get("id_token") || "";
+        var oauthError = hashParams.get("error") || queryParams.get("error") || "";
+        var rawState = hashParams.get("state") || queryParams.get("state") || "";
+
+        var parsedState;
+        try {
+          parsedState = JSON.parse(rawState);
+        } catch (err) {
+          showError("Missing or invalid sign-in state. Please go back to Nihongo Quest and try again.");
+          return;
+        }
+
+        var returnUrl = parsedState && parsedState.r;
+        var csrf = parsedState && typeof parsedState.c === "string" ? parsedState.c : "";
+
+        if (!isAllowedReturnUrl(returnUrl)) {
+          showError("Unsupported app redirect address. Please return to Nihongo Quest and try again.");
+          return;
+        }
+
+        var outParams = new URLSearchParams();
+        if (csrf) {
+          outParams.set("state", csrf);
+        }
+        if (oauthError) {
+          outParams.set("error", oauthError);
+        } else if (idToken) {
+          outParams.set("id_token", idToken);
+        } else {
+          outParams.set("error", "missing_id_token");
+        }
+
+        var separator = returnUrl.indexOf("?") === -1 ? "?" : "&";
+        var targetUrl = returnUrl + separator + outParams.toString();
+
+        btnEl.href = targetUrl;
+        btnEl.classList.remove("hidden");
+
+        try {
+          window.location.replace(targetUrl);
+        } catch (err) {
+          // User can tap the fallback button above.
+        }
+      })();
+    </script>
+  </body>
+</html>
