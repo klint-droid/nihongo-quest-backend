@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — Nihongo Quest</title>
+    <style>
+      :root {
+        --bg: #faf9f4;
+        --card: #ffffff;
+        --ink: #252b28;
+        --muted: #5e6662;
+        --forest: #245c46;
+        --soft-green: #e7f5e9;
+        --border: #e5e8e2;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.65;
+      }
+      .wrap {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 20px 64px;
+      }
+      .back {
+        display: inline-block;
+        color: var(--forest);
+        font-weight: 700;
+        text-decoration: none;
+        margin-bottom: 18px;
+      }
+      article {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 32px 28px;
+        box-shadow: 0 8px 24px rgba(36, 92, 70, 0.06);
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 1.9rem;
+        line-height: 1.25;
+      }
+      .updated {
+        color: var(--muted);
+        font-size: 0.92rem;
+        margin: 0 0 24px;
+      }
+      h2 {
+        margin: 26px 0 8px;
+        font-size: 1.15rem;
+        color: var(--forest);
+      }
+      p,
+      li {
+        color: var(--ink);
+        font-size: 0.97rem;
+      }
+      ul {
+        padding-left: 20px;
+      }
+      .note {
+        background: var(--soft-green);
+        color: var(--forest);
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin-top: 20px;
+        font-size: 0.93rem;
+      }
+      a {
+        color: var(--forest);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <a class="back" href="/">&larr; Back to Nihongo Quest</a>
+
+      <article>
+        <h1>Privacy Policy</h1>
+        <p class="updated">Last updated: December 31, 2026</p>
+
+        <p>
+          This Privacy Policy explains how <strong>Nihongo Quest</strong> collects, uses, and protects
+          information when you use the Nihongo Quest mobile application and its backend API.
+        </p>
+
+        <h2>1. Information We Collect</h2>
+        <ul>
+          <li>
+            <strong>Account information:</strong> When you register with email or sign in with Google,
+            we receive your display name, email address, and (when provided by Google) profile picture URL.
+            Email/password accounts store only a salted BCrypt password hash — never plain-text passwords.
+          </li>
+          <li>
+            <strong>Learning progress:</strong> Completed lessons, XP, daily goals, streaks, achievements,
+            vocabulary review history, kana writing practice counts, and speaking attempt scores.
+          </li>
+          <li>
+            <strong>Optional microphone audio:</strong> Only when you actively record speech in the
+            Speaking Studio for pronunciation scoring, the temporary audio clip is uploaded over HTTPS
+            for transcription and feedback. Raw audio clips are <strong>not</strong> permanently stored
+            by the Nihongo Quest backend.
+          </li>
+          <li>
+            <strong>Local device data:</strong> Authentication tokens are stored securely on your device,
+            and reminder schedules, offline progress cache, and app preferences are stored locally on your device.
+          </li>
+        </ul>
+
+        <h2>2. How We Use Information</h2>
+        <ul>
+          <li>To authenticate your account and sync your learning progress across sessions.</li>
+          <li>To display personalized streaks, XP, achievements, and daily goal tracking.</li>
+          <li>To provide spoken pronunciation feedback when you submit a recording.</li>
+          <li>To schedule optional local study reminder notifications on your device.</li>
+        </ul>
+
+        <h2>3. Third-Party Services</h2>
+        <p>Nihongo Quest relies on the following services strictly to operate app features:</p>
+        <ul>
+          <li><strong>Google OAuth:</strong> Used only when you choose "Sign in with Google" to verify your identity.</li>
+          <li><strong>Groq Speech-to-Text (Whisper):</strong> Used to transcribe optional speaking recordings for pronunciation scoring.</li>
+          <li><strong>Render &amp; TiDB Cloud:</strong> Used to host the API server and encrypted database over HTTPS/TLS.</li>
+        </ul>
+        <p>We do <strong>not</strong> sell, rent, or trade your personal information to advertisers or third parties.</p>
+
+        <h2>4. Data Retention &amp; Deletion</h2>
+        <p>
+          Account and learning progress data is kept while your account remains active. You can request
+          correction or deletion of your account data at any time by contacting the developer.
+        </p>
+
+        <h2>5. Contact</h2>
+        <div class="note">
+          If you have privacy questions or would like to request deletion of your Nihongo Quest account data,
+          please contact us using the support email shown on the Nihongo Quest Google OAuth consent screen
+          or open an issue at
+          <a href="https://github.com/klint-droid/nihongo-quest-backend">github.com/klint-droid/nihongo-quest-backend</a>.
+        </div>
+      </article>
+    </main>
+  </body>
+</html>
