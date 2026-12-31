@@ -1,0 +1,321 @@
+package com.nihongoquest.backend.content;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+import com.nihongoquest.backend.common.ApiException;
+import com.nihongoquest.backend.content.ContentDtos.CourseDto;
+import com.nihongoquest.backend.content.ContentDtos.ExerciseDto;
+import com.nihongoquest.backend.content.ContentDtos.ExerciseOptionDto;
+import com.nihongoquest.backend.content.ContentDtos.GrammarExampleDto;
+import com.nihongoquest.backend.content.ContentDtos.GrammarPointDto;
+import com.nihongoquest.backend.content.ContentDtos.KanaDto;
+import com.nihongoquest.backend.content.ContentDtos.LessonDto;
+import com.nihongoquest.backend.content.ContentDtos.PhraseDto;
+import com.nihongoquest.backend.content.ContentDtos.PronunciationChunkDto;
+import com.nihongoquest.backend.content.ContentDtos.SpeakingPromptDto;
+import com.nihongoquest.backend.content.ContentDtos.UnitDto;
+
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+@Service
+public class ContentService {
+    private final JdbcTemplate jdbcTemplate;
+    private final ObjectMapper objectMapper;
+
+    public ContentService(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.objectMapper = objectMapper;
+    }
+
+    public CourseDto getActiveCourse(String userId) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT id, title, subtitle, jlpt_level FROM courses WHERE is_active = 1 LIMIT 1"
+        );
+        if (rows.isEmpty()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "COURSE_NOT_FOUND", "No active course found.");
+        }
+        Map<String, Object> course = rows.get(0);
+        String courseId = String.valueOf(course.get("id"));
+        Map<String, String> progressStatuses = loadUserLessonStatuses(userId);
+
+        List<UnitDto> units = jdbcTemplate.query(
+                "SELECT id, order_index, title, japanese_title, description, accent_color FROM learning_units WHERE course_id = ? ORDER BY order_index ASC",
+                (rs, rowNum) -> {
+                    String unitId = rs.getString("id");
+                    List<LessonDto> lessons = loadLessonsForUnit(unitId, progressStatuses);
+                    return new UnitDto(
+                            unitId,
+                            rs.getInt("order_index"),
+                            rs.getString("title"),
+                            rs.getString("japanese_title"),
+                            rs.getString("description"),
+                            rs.getString("accent_color"),
+                            lessons
+                    );
+                },
+                courseId
+        );
+
+        return new CourseDto(
+                courseId,
+                String.valueOf(course.get("title")),
+                String.valueOf(course.get("subtitle")),
+                String.valueOf(course.get("jlpt_level")),
+                units
+        );
+    }
+
+    public List<LessonDto> getRecommendedLessons(String userId) {
+        Map<String, String> progressStatuses = loadUserLessonStatuses(userId);
+        return jdbcTemplate.query(
+                """
+                SELECT l.id, l.unit_id, l.title, l.subtitle, l.japanese_preview, l.lesson_type,
+                       l.estimated_minutes, l.xp_reward, l.order_index, l.default_status
+                FROM lessons l
+                JOIN learning_units u ON u.id = l.unit_id
+                WHERE l.default_status <> 'locked'
+                ORDER BY u.order_index ASC, l.order_index ASC
+                LIMIT 3
+                """,
+                (rs, rowNum) -> mapLesson(rs.getString("id"), rs.getString("unit_id"), rs.getString("title"),
+                        rs.getString("subtitle"), rs.getString("japanese_preview"), rs.getString("lesson_type"),
+                        rs.getInt("estimated_minutes"), rs.getInt("xp_reward"), rs.getInt("order_index"),
+                        progressStatuses.getOrDefault(rs.getString("id"), rs.getString("default_status")))
+        );
+    }
+
+    public LessonDto getLessonById(String lessonId, String userId) {
+        Map<String, String> progressStatuses = loadUserLessonStatuses(userId);
+        List<LessonDto> found = jdbcTemplate.query(
+                """
+                SELECT id, unit_id, title, subtitle, japanese_preview, lesson_type,
+                       estimated_minutes, xp_reward, order_index, default_status
+                FROM lessons WHERE id = ?
+                """,
+                (rs, rowNum) -> mapLesson(rs.getString("id"), rs.getString("unit_id"), rs.getString("title"),
+                        rs.getString("subtitle"), rs.getString("japanese_preview"), rs.getString("lesson_type"),
+                        rs.getInt("estimated_minutes"), rs.getInt("xp_reward"), rs.getInt("order_index"),
+                        progressStatuses.getOrDefault(rs.getString("id"), rs.getString("default_status"))),
+                lessonId
+        );
+        if (found.isEmpty()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "LESSON_NOT_FOUND", "Lesson not found.");
+        }
+        return found.get(0);
+    }
+
+    public List<PhraseDto> getVocabularyDeck() {
+        return jdbcTemplate.query(
+                """
+                SELECT id, japanese, furigana, romaji, english, category,
+                       example_sentence, example_translation, notes
+                FROM phrases
+                ORDER BY id ASC
+                """,
+                (rs, rowNum) -> new PhraseDto(
+                        rs.getString("id"),
+                        rs.getString("japanese"),
+                        rs.getString("furigana"),
+                        rs.getString("romaji"),
+                        rs.getString("english"),
+                        rs.getString("category"),
+                        rs.getString("example_sentence"),
+                        rs.getString("example_translation"),
+                        rs.getString("notes")
+                )
+        );
+    }
+
+    public List<KanaDto> getKanaCharacters() {
+        return jdbcTemplate.query(
+                """
+                SELECT id, `character`, romaji, script, stroke_count, mnemonic,
+                       example_word, example_reading, example_meaning
+                FROM kana_characters
+                """,
+                (rs, rowNum) -> new KanaDto(
+                        rs.getString("id"),
+                        rs.getString("character"),
+                        rs.getString("romaji"),
+                        rs.getString("script"),
+                        rs.getInt("stroke_count"),
+                        rs.getString("mnemonic"),
+                        rs.getString("example_word"),
+                        rs.getString("example_reading"),
+                        rs.getString("example_meaning")
+                )
+        );
+    }
+
+    public List<GrammarPointDto> getGrammarPoints() {
+        return jdbcTemplate.query(
+                "SELECT id, pattern, title, level, summary, explanation, examples_json FROM grammar_points",
+                (rs, rowNum) -> new GrammarPointDto(
+                        rs.getString("id"),
+                        rs.getString("pattern"),
+                        rs.getString("title"),
+                        rs.getString("level"),
+                        rs.getString("summary"),
+                        rs.getString("explanation"),
+                        readJson(rs.getString("examples_json"), new TypeReference<List<GrammarExampleDto>>() {})
+                )
+        );
+    }
+
+    public List<SpeakingPromptDto> getSpeakingPrompts() {
+        return jdbcTemplate.query(
+                """
+                SELECT id, title, japanese, romaji, english, difficulty, tip, category,
+                       target_duration_ms, reference_wave_json, chunks_json
+                FROM speaking_prompts
+                """,
+                (rs, rowNum) -> new SpeakingPromptDto(
+                        rs.getString("id"),
+                        rs.getString("title"),
+                        rs.getString("japanese"),
+                        rs.getString("romaji"),
+                        rs.getString("english"),
+                        rs.getString("difficulty"),
+                        rs.getString("tip"),
+                        rs.getString("category"),
+                        rs.getInt("target_duration_ms"),
+                        readJson(rs.getString("reference_wave_json"), new TypeReference<List<Double>>() {}),
+                        readJson(rs.getString("chunks_json"), new TypeReference<List<PronunciationChunkDto>>() {})
+                )
+        );
+    }
+
+    private List<LessonDto> loadLessonsForUnit(String unitId, Map<String, String> progressStatuses) {
+        List<LessonDto> rawLessons = jdbcTemplate.query(
+                """
+                SELECT id, unit_id, title, subtitle, japanese_preview, lesson_type,
+                       estimated_minutes, xp_reward, order_index, default_status
+                FROM lessons WHERE unit_id = ? ORDER BY order_index ASC
+                """,
+                (rs, rowNum) -> mapLesson(rs.getString("id"), rs.getString("unit_id"), rs.getString("title"),
+                        rs.getString("subtitle"), rs.getString("japanese_preview"), rs.getString("lesson_type"),
+                        rs.getInt("estimated_minutes"), rs.getInt("xp_reward"), rs.getInt("order_index"),
+                        progressStatuses.getOrDefault(rs.getString("id"), rs.getString("default_status"))),
+                unitId
+        );
+
+        // Dynamically unlock the next lesson when the previous one is completed
+        List<LessonDto> resolved = new java.util.ArrayList<>(rawLessons.size());
+        boolean previousCompleted = false;
+        for (LessonDto lesson : rawLessons) {
+            String effectiveStatus = lesson.status();
+            if ("locked".equals(effectiveStatus) && previousCompleted) {
+                effectiveStatus = "available";
+            }
+            resolved.add(new LessonDto(
+                    lesson.id(), lesson.unitId(), lesson.title(), lesson.subtitle(),
+                    lesson.japanesePreview(), lesson.type(), lesson.estimatedMinutes(),
+                    lesson.xpReward(), lesson.orderIndex(), effectiveStatus,
+                    lesson.phrases(), lesson.exercises()
+            ));
+            previousCompleted = "completed".equals(effectiveStatus);
+        }
+        return resolved;
+    }
+
+    private LessonDto mapLesson(
+            String id,
+            String unitId,
+            String title,
+            String subtitle,
+            String japanesePreview,
+            String type,
+            int estimatedMinutes,
+            int xpReward,
+            int orderIndex,
+            String status
+    ) {
+        List<PhraseDto> phrases = jdbcTemplate.query(
+                """
+                SELECT id, japanese, furigana, romaji, english, category,
+                       example_sentence, example_translation, notes
+                FROM phrases WHERE lesson_id = ? ORDER BY id ASC
+                """,
+                (rs, rowNum) -> new PhraseDto(
+                        rs.getString("id"),
+                        rs.getString("japanese"),
+                        rs.getString("furigana"),
+                        rs.getString("romaji"),
+                        rs.getString("english"),
+                        rs.getString("category"),
+                        rs.getString("example_sentence"),
+                        rs.getString("example_translation"),
+                        rs.getString("notes")
+                ),
+                id
+        );
+
+        List<ExerciseDto> exercises = jdbcTemplate.query(
+                """
+                SELECT id, lesson_id, kind, prompt, japanese_prompt, romaji_hint, audio_hint, explanation
+                FROM exercises WHERE lesson_id = ? ORDER BY order_index ASC
+                """,
+                (rs, rowNum) -> {
+                    String exerciseId = rs.getString("id");
+                    List<ExerciseOptionDto> options = jdbcTemplate.query(
+                            """
+                            SELECT id, label, sublabel, is_correct
+                            FROM exercise_options WHERE exercise_id = ? ORDER BY order_index ASC
+                            """,
+                            (optRs, optRow) -> new ExerciseOptionDto(
+                                    optRs.getString("id"),
+                                    optRs.getString("label"),
+                                    optRs.getString("sublabel"),
+                                    optRs.getBoolean("is_correct")
+                            ),
+                            exerciseId
+                    );
+                    return new ExerciseDto(
+                            exerciseId,
+                            rs.getString("lesson_id"),
+                            rs.getString("kind"),
+                            rs.getString("prompt"),
+                            rs.getString("japanese_prompt"),
+                            rs.getString("romaji_hint"),
+                            rs.getString("audio_hint"),
+                            options,
+                            rs.getString("explanation")
+                    );
+                },
+                id
+        );
+
+        return new LessonDto(id, unitId, title, subtitle, japanesePreview, type,
+                estimatedMinutes, xpReward, orderIndex, status, phrases, exercises);
+    }
+
+    private Map<String, String> loadUserLessonStatuses(String userId) {
+        Map<String, String> map = new HashMap<>();
+        if (userId == null || userId.isBlank()) {
+            return map;
+        }
+        jdbcTemplate.query(
+                "SELECT lesson_id, status FROM user_lesson_progress WHERE user_id = ?",
+                rs -> {
+                    map.put(rs.getString("lesson_id"), rs.getString("status"));
+                },
+                userId
+        );
+        return map;
+    }
+
+    private <T> T readJson(String json, TypeReference<T> typeRef) {
+        try {
+            return objectMapper.readValue(json, typeRef);
+        } catch (Exception ex) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "DATA_PARSE_ERROR", "Failed to parse content data.");
+        }
+    }
+}

@@ -1,0 +1,9 @@
+target/
+.env
+.env.*
+!.env.example
+.git/
+.gitignore
+HELP.md
+*.log
+docker-compose.yml
