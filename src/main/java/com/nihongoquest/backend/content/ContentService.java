@@ -20,6 +20,9 @@ import com.nihongoquest.backend.content.ContentDtos.KanjiDto;
 import com.nihongoquest.backend.content.ContentDtos.LessonDto;
 import com.nihongoquest.backend.content.ContentDtos.PhraseDto;
 import com.nihongoquest.backend.content.ContentDtos.PronunciationChunkDto;
+import com.nihongoquest.backend.content.ContentDtos.ReadingPassageDto;
+import com.nihongoquest.backend.content.ContentDtos.ReadingQuestionDto;
+import com.nihongoquest.backend.content.ContentDtos.ReadingVocabDto;
 import com.nihongoquest.backend.content.ContentDtos.SpeakingPromptDto;
 import com.nihongoquest.backend.content.ContentDtos.UnitDto;
 
@@ -379,6 +382,54 @@ public class ContentService {
                         rs.getInt("target_duration_ms"),
                         readJson(rs.getString("reference_wave_json"), new TypeReference<List<Double>>() {}),
                         readJson(rs.getString("chunks_json"), new TypeReference<List<PronunciationChunkDto>>() {})
+                )
+        );
+    }
+
+    public List<ReadingPassageDto> getReadingPassages(String level) {
+        String normalized = normalizeLevel(level);
+        if (normalized != null) {
+            return jdbcTemplate.query(
+                    """
+                    SELECT id, title, japanese_title, jlpt_level, estimated_minutes,
+                           body_japanese, body_kana, translation, key_vocab_json, questions_json
+                    FROM reading_passages
+                    WHERE jlpt_level = ?
+                    ORDER BY id ASC
+                    """,
+                    (rs, rowNum) -> new ReadingPassageDto(
+                            rs.getString("id"),
+                            rs.getString("title"),
+                            rs.getString("japanese_title"),
+                            rs.getString("jlpt_level"),
+                            rs.getInt("estimated_minutes"),
+                            rs.getString("body_japanese"),
+                            rs.getString("body_kana"),
+                            rs.getString("translation"),
+                            readJson(rs.getString("key_vocab_json"), new TypeReference<List<ReadingVocabDto>>() {}),
+                            readJson(rs.getString("questions_json"), new TypeReference<List<ReadingQuestionDto>>() {})
+                    ),
+                    normalized
+            );
+        }
+        return jdbcTemplate.query(
+                """
+                SELECT id, title, japanese_title, jlpt_level, estimated_minutes,
+                       body_japanese, body_kana, translation, key_vocab_json, questions_json
+                FROM reading_passages
+                ORDER BY FIELD(jlpt_level, 'N5', 'N4', 'N3', 'N2', 'N1'), id ASC
+                """,
+                (rs, rowNum) -> new ReadingPassageDto(
+                        rs.getString("id"),
+                        rs.getString("title"),
+                        rs.getString("japanese_title"),
+                        rs.getString("jlpt_level"),
+                        rs.getInt("estimated_minutes"),
+                        rs.getString("body_japanese"),
+                        rs.getString("body_kana"),
+                        rs.getString("translation"),
+                        readJson(rs.getString("key_vocab_json"), new TypeReference<List<ReadingVocabDto>>() {}),
+                        readJson(rs.getString("questions_json"), new TypeReference<List<ReadingQuestionDto>>() {})
                 )
         );
     }

@@ -39,6 +39,7 @@ public class SecurityConfig {
                                 "/api/v1/kana",
                                 "/api/v1/kanji",
                                 "/api/v1/grammar",
+                                "/api/v1/reading",
                                 "/api/v1/speaking/prompts",
                                 "/api/v1/speaking/status"
                         ).permitAll()

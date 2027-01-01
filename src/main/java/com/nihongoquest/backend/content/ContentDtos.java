@@ -140,4 +140,30 @@ public final class ContentDtos {
             List<Double> referenceWave,
             List<PronunciationChunkDto> chunks
     ) {}
+
+    public record ReadingVocabDto(
+            String word,
+            String reading,
+            String meaning
+    ) {}
+
+    public record ReadingQuestionDto(
+            String prompt,
+            List<String> options,
+            int correctIndex,
+            String explanation
+    ) {}
+
+    public record ReadingPassageDto(
+            String id,
+            String title,
+            String japaneseTitle,
+            String jlptLevel,
+            int estimatedMinutes,
+            String bodyJapanese,
+            String bodyKana,
+            String translation,
+            List<ReadingVocabDto> keyVocab,
+            List<ReadingQuestionDto> questions
+    ) {}
 }

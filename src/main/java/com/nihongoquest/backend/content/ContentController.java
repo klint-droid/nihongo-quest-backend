@@ -16,6 +16,7 @@ import com.nihongoquest.backend.content.ContentDtos.KanaDto;
 import com.nihongoquest.backend.content.ContentDtos.KanjiDto;
 import com.nihongoquest.backend.content.ContentDtos.LessonDto;
 import com.nihongoquest.backend.content.ContentDtos.PhraseDto;
+import com.nihongoquest.backend.content.ContentDtos.ReadingPassageDto;
 import com.nihongoquest.backend.content.ContentDtos.SpeakingPromptDto;
 import com.nihongoquest.backend.security.AuthenticatedUser;
 
@@ -82,5 +83,10 @@ public class ContentController {
     @GetMapping("/speaking/prompts")
     public List<SpeakingPromptDto> getSpeakingPrompts(@RequestParam(required = false) String level) {
         return contentService.getSpeakingPrompts(level);
+    }
+
+    @GetMapping("/reading")
+    public List<ReadingPassageDto> getReadingPassages(@RequestParam(required = false) String level) {
+        return contentService.getReadingPassages(level);
     }
 }
