@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +44,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final UserStatsRepository userStatsRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final JdbcTemplate jdbcTemplate;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final ObjectMapper objectMapper;
@@ -53,6 +55,7 @@ public class AuthService {
             UserRepository userRepository,
             UserStatsRepository userStatsRepository,
             RefreshTokenRepository refreshTokenRepository,
+            JdbcTemplate jdbcTemplate,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             ObjectMapper objectMapper,
@@ -61,6 +64,7 @@ public class AuthService {
         this.userRepository = userRepository;
         this.userStatsRepository = userStatsRepository;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.jdbcTemplate = jdbcTemplate;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.objectMapper = objectMapper;
@@ -218,6 +222,21 @@ public class AuthService {
         }
         userRepository.save(user);
         return UserProfileDto.from(user);
+    }
+
+    @Transactional
+    public void deleteAccount(String userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "Account no longer exists.");
+        }
+        // Delete child records explicitly so cleanup is guaranteed on both MySQL and TiDB Cloud.
+        jdbcTemplate.update("DELETE FROM speaking_attempts WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM vocabulary_progress WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM writing_attempts WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM user_lesson_progress WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM user_stats WHERE user_id = ?", userId);
+        userRepository.deleteById(userId);
     }
 
     private AuthTokensDto issueTokens(UserEntity user) {
