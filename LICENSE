@@ -1,0 +1,13 @@
+Copyright (c) 2026-2027 Nihongo Quest. All rights reserved.
+
+This backend service contains original source code, database migrations, and
+API configurations created for Nihongo Quest. All rights are reserved by the
+project owner unless explicitly stated otherwise.
+
+Third-party open-source dependencies bundled or used by this service remain
+under their respective licenses as documented in THIRD_PARTY_NOTICES.md.
+
+Note: com.mysql:mysql-connector-j (26.10.0) is licensed under GPL-2.0-only with
+the Universal FOSS Exception v1.0. If this backend binary or container image is
+ever redistributed outside private SaaS hosting, review compliance requirements
+documented in THIRD_PARTY_NOTICES.md.
