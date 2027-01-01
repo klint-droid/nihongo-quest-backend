@@ -12,6 +12,7 @@ Total resolved artifacts: **133** (15 direct declared in `pom.xml`, 118 transiti
 - **`com.mysql:mysql-connector-j:26.10.0`** — Licensed under **`GPL-2.0-only w/ Universal FOSS Exception v1.0`**. Used as a runtime JDBC driver in private SaaS deployment (Render). If this backend JAR or Docker image is redistributed externally as closed-source software, replace with MariaDB Connector/J (`LGPL-2.1-or-later`) or obtain a commercial license.
 - **Container Base Image (`Dockerfile`)** — `eclipse-temurin:25-jdk` / `eclipse-temurin:25-jre` (OpenJDK, `GPL-2.0-only w/ Classpath Exception`).
 - **Bulk Import Script (`scripts/import_jlpt_data.py`)** — Python 3 standard library only (zero third-party pip packages).
+- **Kanji Data Attribution (`V9__bulk_kanji.sql`)** — Imported via [`kanjiapi.dev`](https://kanjiapi.dev/). Kanji readings, meanings, and stroke counts are derived from the **KANJIDIC2** dictionary file, property of the **Electronic Dictionary Research and Development Group (EDRDG)** ([edrdg.org](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project)), licensed under **Creative Commons Attribution-ShareAlike 3.0 Unported (`CC BY-SA 3.0`)**.
 
 ## Complete Resolved Maven Dependency Inventory (133)
 
