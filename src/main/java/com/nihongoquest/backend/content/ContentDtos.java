@@ -69,6 +69,17 @@ public final class ContentDtos {
             List<UnitDto> units
     ) {}
 
+    public record CourseOverviewDto(
+            String id,
+            String title,
+            String subtitle,
+            String jlptLevel,
+            boolean isActive,
+            int totalUnits,
+            int totalLessons,
+            int completedLessons
+    ) {}
+
     public record KanaDto(
             String id,
             String character,

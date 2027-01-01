@@ -6,9 +6,11 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.nihongoquest.backend.content.ContentDtos.CourseDto;
+import com.nihongoquest.backend.content.ContentDtos.CourseOverviewDto;
 import com.nihongoquest.backend.content.ContentDtos.GrammarPointDto;
 import com.nihongoquest.backend.content.ContentDtos.KanaDto;
 import com.nihongoquest.backend.content.ContentDtos.LessonDto;
@@ -25,9 +27,22 @@ public class ContentController {
         this.contentService = contentService;
     }
 
+    @GetMapping("/courses")
+    public List<CourseOverviewDto> getCoursesOverview(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return contentService.getCoursesOverview(principal == null ? null : principal.userId());
+    }
+
     @GetMapping("/courses/active")
     public CourseDto getActiveCourse(@AuthenticationPrincipal AuthenticatedUser principal) {
         return contentService.getActiveCourse(principal == null ? null : principal.userId());
+    }
+
+    @GetMapping("/courses/{level}")
+    public CourseDto getCourseByLevel(
+            @PathVariable String level,
+            @AuthenticationPrincipal AuthenticatedUser principal
+    ) {
+        return contentService.getCourseByLevel(level, principal == null ? null : principal.userId());
     }
 
     @GetMapping("/lessons/recommended")
@@ -44,8 +59,8 @@ public class ContentController {
     }
 
     @GetMapping("/vocabulary")
-    public List<PhraseDto> getVocabularyDeck() {
-        return contentService.getVocabularyDeck();
+    public List<PhraseDto> getVocabularyDeck(@RequestParam(required = false) String level) {
+        return contentService.getVocabularyDeck(level);
     }
 
     @GetMapping("/kana")
@@ -54,12 +69,12 @@ public class ContentController {
     }
 
     @GetMapping("/grammar")
-    public List<GrammarPointDto> getGrammarPoints() {
-        return contentService.getGrammarPoints();
+    public List<GrammarPointDto> getGrammarPoints(@RequestParam(required = false) String level) {
+        return contentService.getGrammarPoints(level);
     }
 
     @GetMapping("/speaking/prompts")
-    public List<SpeakingPromptDto> getSpeakingPrompts() {
-        return contentService.getSpeakingPrompts();
+    public List<SpeakingPromptDto> getSpeakingPrompts(@RequestParam(required = false) String level) {
+        return contentService.getSpeakingPrompts(level);
     }
 }

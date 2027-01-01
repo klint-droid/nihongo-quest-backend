@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import com.nihongoquest.backend.common.ApiException;
 import com.nihongoquest.backend.content.ContentDtos.CourseDto;
+import com.nihongoquest.backend.content.ContentDtos.CourseOverviewDto;
 import com.nihongoquest.backend.content.ContentDtos.ExerciseDto;
 import com.nihongoquest.backend.content.ContentDtos.ExerciseOptionDto;
 import com.nihongoquest.backend.content.ContentDtos.GrammarExampleDto;
@@ -41,7 +42,72 @@ public class ContentService {
         if (rows.isEmpty()) {
             throw new ApiException(HttpStatus.NOT_FOUND, "COURSE_NOT_FOUND", "No active course found.");
         }
-        Map<String, Object> course = rows.get(0);
+        return buildCourseDto(rows.get(0), userId);
+    }
+
+    public List<CourseOverviewDto> getCoursesOverview(String userId) {
+        Map<String, String> progressStatuses = loadUserLessonStatuses(userId);
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                """
+                SELECT id, title, subtitle, jlpt_level, is_active
+                FROM courses
+                ORDER BY FIELD(jlpt_level, 'N5', 'N4', 'N3', 'N2', 'N1')
+                """
+        );
+        return rows.stream().map(row -> {
+            String courseId = String.valueOf(row.get("id"));
+            Integer totalUnits = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM learning_units WHERE course_id = ?",
+                    Integer.class,
+                    courseId
+            );
+            List<String> lessonIds = jdbcTemplate.queryForList(
+                    """
+                    SELECT l.id
+                    FROM lessons l
+                    JOIN learning_units u ON u.id = l.unit_id
+                    WHERE u.course_id = ?
+                    """,
+                    String.class,
+                    courseId
+            );
+            int completed = 0;
+            for (String lessonId : lessonIds) {
+                if ("completed".equals(progressStatuses.get(lessonId))) {
+                    completed += 1;
+                }
+            }
+            Object activeRaw = row.get("is_active");
+            boolean isActive = Boolean.TRUE.equals(activeRaw) || "1".equals(String.valueOf(activeRaw));
+            return new CourseOverviewDto(
+                    courseId,
+                    String.valueOf(row.get("title")),
+                    String.valueOf(row.get("subtitle")),
+                    String.valueOf(row.get("jlpt_level")),
+                    isActive,
+                    totalUnits == null ? 0 : totalUnits,
+                    lessonIds.size(),
+                    completed
+            );
+        }).toList();
+    }
+
+    public CourseDto getCourseByLevel(String level, String userId) {
+        String normalized = normalizeLevel(level);
+        if (normalized == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_JLPT_LEVEL", "JLPT level must be N5, N4, N3, N2, or N1.");
+        }
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT id, title, subtitle, jlpt_level FROM courses WHERE jlpt_level = ? LIMIT 1",
+                normalized
+        );
+        if (rows.isEmpty()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "COURSE_NOT_FOUND", "Course not found for level " + normalized + ".");
+        }
+        return buildCourseDto(rows.get(0), userId);
+    }
+
+    private CourseDto buildCourseDto(Map<String, Object> course, String userId) {
         String courseId = String.valueOf(course.get("id"));
         Map<String, String> progressStatuses = loadUserLessonStatuses(userId);
 
@@ -70,6 +136,17 @@ public class ContentService {
                 String.valueOf(course.get("jlpt_level")),
                 units
         );
+    }
+
+    private String normalizeLevel(String level) {
+        if (level == null || level.isBlank()) {
+            return null;
+        }
+        String upper = level.trim().toUpperCase(java.util.Locale.ROOT);
+        return switch (upper) {
+            case "N5", "N4", "N3", "N2", "N1" -> upper;
+            default -> null;
+        };
     }
 
     public List<LessonDto> getRecommendedLessons(String userId) {
@@ -111,7 +188,31 @@ public class ContentService {
         return found.get(0);
     }
 
-    public List<PhraseDto> getVocabularyDeck() {
+    public List<PhraseDto> getVocabularyDeck(String level) {
+        String normalized = normalizeLevel(level);
+        if (normalized != null) {
+            return jdbcTemplate.query(
+                    """
+                    SELECT id, japanese, furigana, romaji, english, category,
+                           example_sentence, example_translation, notes
+                    FROM phrases
+                    WHERE jlpt_level = ?
+                    ORDER BY id ASC
+                    """,
+                    (rs, rowNum) -> new PhraseDto(
+                            rs.getString("id"),
+                            rs.getString("japanese"),
+                            rs.getString("furigana"),
+                            rs.getString("romaji"),
+                            rs.getString("english"),
+                            rs.getString("category"),
+                            rs.getString("example_sentence"),
+                            rs.getString("example_translation"),
+                            rs.getString("notes")
+                    ),
+                    normalized
+            );
+        }
         return jdbcTemplate.query(
                 """
                 SELECT id, japanese, furigana, romaji, english, category,
@@ -154,7 +255,23 @@ public class ContentService {
         );
     }
 
-    public List<GrammarPointDto> getGrammarPoints() {
+    public List<GrammarPointDto> getGrammarPoints(String level) {
+        String normalized = normalizeLevel(level);
+        if (normalized != null) {
+            return jdbcTemplate.query(
+                    "SELECT id, pattern, title, level, summary, explanation, examples_json FROM grammar_points WHERE level = ?",
+                    (rs, rowNum) -> new GrammarPointDto(
+                            rs.getString("id"),
+                            rs.getString("pattern"),
+                            rs.getString("title"),
+                            rs.getString("level"),
+                            rs.getString("summary"),
+                            rs.getString("explanation"),
+                            readJson(rs.getString("examples_json"), new TypeReference<List<GrammarExampleDto>>() {})
+                    ),
+                    normalized
+            );
+        }
         return jdbcTemplate.query(
                 "SELECT id, pattern, title, level, summary, explanation, examples_json FROM grammar_points",
                 (rs, rowNum) -> new GrammarPointDto(
@@ -169,7 +286,32 @@ public class ContentService {
         );
     }
 
-    public List<SpeakingPromptDto> getSpeakingPrompts() {
+    public List<SpeakingPromptDto> getSpeakingPrompts(String level) {
+        String normalized = normalizeLevel(level);
+        if (normalized != null) {
+            return jdbcTemplate.query(
+                    """
+                    SELECT id, title, japanese, romaji, english, difficulty, tip, category,
+                           target_duration_ms, reference_wave_json, chunks_json
+                    FROM speaking_prompts
+                    WHERE jlpt_level = ?
+                    """,
+                    (rs, rowNum) -> new SpeakingPromptDto(
+                            rs.getString("id"),
+                            rs.getString("title"),
+                            rs.getString("japanese"),
+                            rs.getString("romaji"),
+                            rs.getString("english"),
+                            rs.getString("difficulty"),
+                            rs.getString("tip"),
+                            rs.getString("category"),
+                            rs.getInt("target_duration_ms"),
+                            readJson(rs.getString("reference_wave_json"), new TypeReference<List<Double>>() {}),
+                            readJson(rs.getString("chunks_json"), new TypeReference<List<PronunciationChunkDto>>() {})
+                    ),
+                    normalized
+            );
+        }
         return jdbcTemplate.query(
                 """
                 SELECT id, title, japanese, romaji, english, difficulty, tip, category,
