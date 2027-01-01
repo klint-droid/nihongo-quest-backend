@@ -92,6 +92,19 @@ public final class ContentDtos {
             String exampleMeaning
     ) {}
 
+    public record KanjiDto(
+            String id,
+            String character,
+            String onyomi,
+            String kunyomi,
+            String meaning,
+            int strokeCount,
+            String jlptLevel,
+            String exampleWord,
+            String exampleReading,
+            String exampleMeaning
+    ) {}
+
     public record GrammarExampleDto(
             String japanese,
             String romaji,

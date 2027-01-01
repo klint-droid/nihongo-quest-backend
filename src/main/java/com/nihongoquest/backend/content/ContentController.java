@@ -13,6 +13,7 @@ import com.nihongoquest.backend.content.ContentDtos.CourseDto;
 import com.nihongoquest.backend.content.ContentDtos.CourseOverviewDto;
 import com.nihongoquest.backend.content.ContentDtos.GrammarPointDto;
 import com.nihongoquest.backend.content.ContentDtos.KanaDto;
+import com.nihongoquest.backend.content.ContentDtos.KanjiDto;
 import com.nihongoquest.backend.content.ContentDtos.LessonDto;
 import com.nihongoquest.backend.content.ContentDtos.PhraseDto;
 import com.nihongoquest.backend.content.ContentDtos.SpeakingPromptDto;
@@ -66,6 +67,11 @@ public class ContentController {
     @GetMapping("/kana")
     public List<KanaDto> getKanaCharacters() {
         return contentService.getKanaCharacters();
+    }
+
+    @GetMapping("/kanji")
+    public List<KanjiDto> getKanjiCharacters(@RequestParam(required = false) String level) {
+        return contentService.getKanjiCharacters(level);
     }
 
     @GetMapping("/grammar")

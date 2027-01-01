@@ -16,6 +16,7 @@ import com.nihongoquest.backend.content.ContentDtos.ExerciseOptionDto;
 import com.nihongoquest.backend.content.ContentDtos.GrammarExampleDto;
 import com.nihongoquest.backend.content.ContentDtos.GrammarPointDto;
 import com.nihongoquest.backend.content.ContentDtos.KanaDto;
+import com.nihongoquest.backend.content.ContentDtos.KanjiDto;
 import com.nihongoquest.backend.content.ContentDtos.LessonDto;
 import com.nihongoquest.backend.content.ContentDtos.PhraseDto;
 import com.nihongoquest.backend.content.ContentDtos.PronunciationChunkDto;
@@ -248,6 +249,54 @@ public class ContentService {
                         rs.getString("script"),
                         rs.getInt("stroke_count"),
                         rs.getString("mnemonic"),
+                        rs.getString("example_word"),
+                        rs.getString("example_reading"),
+                        rs.getString("example_meaning")
+                )
+        );
+    }
+
+    public List<KanjiDto> getKanjiCharacters(String level) {
+        String normalized = normalizeLevel(level);
+        if (normalized != null) {
+            return jdbcTemplate.query(
+                    """
+                    SELECT id, `character`, onyomi, kunyomi, meaning, stroke_count, jlpt_level,
+                           example_word, example_reading, example_meaning
+                    FROM kanji_characters
+                    WHERE jlpt_level = ?
+                    ORDER BY stroke_count ASC, id ASC
+                    """,
+                    (rs, rowNum) -> new KanjiDto(
+                            rs.getString("id"),
+                            rs.getString("character"),
+                            rs.getString("onyomi"),
+                            rs.getString("kunyomi"),
+                            rs.getString("meaning"),
+                            rs.getInt("stroke_count"),
+                            rs.getString("jlpt_level"),
+                            rs.getString("example_word"),
+                            rs.getString("example_reading"),
+                            rs.getString("example_meaning")
+                    ),
+                    normalized
+            );
+        }
+        return jdbcTemplate.query(
+                """
+                SELECT id, `character`, onyomi, kunyomi, meaning, stroke_count, jlpt_level,
+                       example_word, example_reading, example_meaning
+                FROM kanji_characters
+                ORDER BY FIELD(jlpt_level, 'N5', 'N4', 'N3', 'N2', 'N1'), stroke_count ASC, id ASC
+                """,
+                (rs, rowNum) -> new KanjiDto(
+                        rs.getString("id"),
+                        rs.getString("character"),
+                        rs.getString("onyomi"),
+                        rs.getString("kunyomi"),
+                        rs.getString("meaning"),
+                        rs.getInt("stroke_count"),
+                        rs.getString("jlpt_level"),
                         rs.getString("example_word"),
                         rs.getString("example_reading"),
                         rs.getString("example_meaning")

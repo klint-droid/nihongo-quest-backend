@@ -37,6 +37,7 @@ public class SecurityConfig {
                                 "/api/v1/lessons/**",
                                 "/api/v1/vocabulary",
                                 "/api/v1/kana",
+                                "/api/v1/kanji",
                                 "/api/v1/grammar",
                                 "/api/v1/speaking/prompts",
                                 "/api/v1/speaking/status"
